@@ -34,8 +34,8 @@ function New-AnsiblePlaybook {
 
     # Convert first and feed the gate and every exporter from the same tasks, so only a rule that
     # produced a task can refuse or declare anything. Converting writes nothing. See docs/adr/0016.
-    $skipped = [System.Collections.Generic.List[object]]::new()
-    $tasks = @($stig.Rules | ConvertTo-AnsiblePlaybook -StigProfile $stigProfile -OrganizationalSetting $stig.OrganizationalSetting -Skipped $skipped)
+    # Dispatch records its skips after the rules the loader set aside, so the two add up. See #243.
+    $tasks = @($stig.Rules | ConvertTo-AnsiblePlaybook -StigProfile $stigProfile -OrganizationalSetting $stig.OrganizationalSetting -Skipped $stig.Skipped)
 
     # A value DISA leaves to the adopting organization is an outstanding decision, not a data
     # error. Refuse to write a role that would silently set an empty value, and do it before
@@ -86,8 +86,7 @@ function New-AnsiblePlaybook {
 
     if (-not $PassThru) { return $role }
 
-    # Only reports what the conversion already decided: the loader's set-aside rules, then dispatch's.
-    $allSkipped = @($stig.Skipped) + @($skipped)
+    # Only reports what the conversion already decided.
     [pscustomobject] @{
         StigName = $StigName
         StigVersion = $stigProfile.Revision
@@ -95,7 +94,7 @@ function New-AnsiblePlaybook {
         VariablePrefix = $stigProfile.VariablePrefix
         RuleCount = $stig.RuleCount
         Converted = @($tasks | ForEach-Object { $_.RuleId })
-        Skipped = @($allSkipped | Group-Object -Property Reason | ForEach-Object {
+        Skipped = @($stig.Skipped | Group-Object -Property Reason | ForEach-Object {
             [pscustomobject] @{ Reason = $_.Name; RuleId = @($_.Group.RuleId) }
         })
         Unanswered = $incomplete

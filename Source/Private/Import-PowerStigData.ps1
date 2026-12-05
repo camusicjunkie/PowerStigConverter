@@ -13,8 +13,9 @@ function Import-PowerStigData {
         One object carrying StigName, StigFile (the processed file's base name, revision
         included), StigId, Profile (Get-PowerStigProfile's STIG profile), Rules (one entry per
         converted rule type, PowerStigRule and StigRule), RuleCount (every rule in the STIG),
-        Skipped (RuleId and Reason of each Manual or Document rule) and OrganizationalSetting (the
-        org settings keyed by rule id).
+        Skipped (a list of the Manual and Document rules, as Add-AnsibleSkippedRule records them,
+        that dispatch adds its own skips to) and OrganizationalSetting (the org settings keyed by
+        rule id).
     #>
     [CmdletBinding()]
     param (
@@ -81,8 +82,10 @@ function Import-PowerStigData {
 
     Repair-PowerStigData -Xml $xml -OrganizationalSetting $settings -StigFile $stigFile.BaseName -Correction $Correction[$stigFile.BaseName]
 
-    $ruleTypes = $xml.DISASTIG.psobject.Properties.Name -like '*Rule'
-    $rules = @(foreach ($ruleType in $ruleTypes.Where({ $_ -notmatch 'Document|Manual' })) {
+    $ruleTypes = @($xml.DISASTIG.psobject.Properties.Name) -like '*Rule'
+    $setAsideTypes, $convertedTypes = $ruleTypes.Where({ $_ -match 'Document|Manual' }, 'Split')
+
+    $rules = @(foreach ($ruleType in $convertedTypes) {
         [pscustomobject] @{
             PowerStigRule = $ruleType
             StigRule = $xml.DISASTIG.$ruleType.Rule
@@ -90,11 +93,10 @@ function Import-PowerStigData {
     })
 
     # The rules dropped here are reported beside the ones dispatch skips, so the two add up. See #243.
-    $setAside = @(foreach ($ruleType in $ruleTypes.Where({ $_ -match 'Document|Manual' })) {
-        foreach ($rule in $xml.DISASTIG.$ruleType.Rule) {
-            [pscustomobject] @{ RuleId = $rule.Id; Reason = $ruleType -replace 'Rule$' }
-        }
-    })
+    $skipped = [System.Collections.Generic.List[object]]::new()
+    foreach ($ruleType in $setAsideTypes) {
+        Add-AnsibleSkippedRule -Skipped $skipped -RuleId $xml.DISASTIG.$ruleType.Rule.Id -Reason ($ruleType -replace 'Rule$')
+    }
 
     [pscustomobject] @{
         StigName = $StigName
@@ -102,8 +104,9 @@ function Import-PowerStigData {
         StigId = $xml.DISASTIG.stigid
         Profile = Get-PowerStigProfile -StigName $StigName -Revision ($stigFile.BaseName -replace '^.+-([\d.]+)$', '$1') -StigId $xml.DISASTIG.stigid
         Rules = $rules
-        RuleCount = @($ruleTypes | ForEach-Object { $xml.DISASTIG.$_.Rule }).Count
-        Skipped = $setAside
+        # Counted as nodes: a rule type a correction emptied is an element with no rule in it.
+        RuleCount = $xml.SelectNodes('/DISASTIG/*/Rule').Count
+        Skipped = $skipped
         OrganizationalSetting = $settings
     }
 }

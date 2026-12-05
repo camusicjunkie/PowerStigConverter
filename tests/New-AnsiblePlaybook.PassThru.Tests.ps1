@@ -6,6 +6,22 @@
     known: one rule per way dispatch or the loader can set a rule aside.
 #>
 
+BeforeDiscovery {
+    # The rule in each fixture set aside for each skip reason; together they cover every reason.
+    $script:windowsSkip = @(
+        @{ Reason = 'Duplicate'; RuleId = 'V-14' }
+        @{ Reason = 'Unparsed'; RuleId = 'V-15' }
+        @{ Reason = 'WrongOsFamily'; RuleId = 'V-16' }
+        @{ Reason = 'NoAdapter'; RuleId = 'V-17' }
+        @{ Reason = 'Manual'; RuleId = 'V-18' }
+        @{ Reason = 'Document'; RuleId = 'V-19' }
+    )
+    $script:linuxSkip = @(
+        @{ Reason = 'AdapterSkipped'; RuleId = 'V-900' }
+        @{ Reason = 'WrongOsFamily'; RuleId = 'V-902' }
+    )
+}
+
 BeforeAll {
     . $PSScriptRoot/Initialize-TestModule.ps1
 
@@ -170,14 +186,7 @@ Describe 'New-AnsiblePlaybook -PassThru' {
             @($summary[0].Converted | Sort-Object) | Should-BeCollection @('V-10', 'V-11', 'V-12', 'V-13.a', 'V-13.b')
         }
 
-        It 'lists <RuleId> as skipped because <Reason>' -ForEach @(
-            @{ Reason = 'Duplicate'; RuleId = 'V-14' }
-            @{ Reason = 'Unparsed'; RuleId = 'V-15' }
-            @{ Reason = 'WrongOsFamily'; RuleId = 'V-16' }
-            @{ Reason = 'UnsupportedRuleType'; RuleId = 'V-17' }
-            @{ Reason = 'Manual'; RuleId = 'V-18' }
-            @{ Reason = 'Document'; RuleId = 'V-19' }
-        ) {
+        It 'lists <RuleId> as skipped because <Reason>' -ForEach $windowsSkip {
             Get-SkippedRuleId -Summary $summary[0] -Reason $Reason | Should-BeCollection @($RuleId)
         }
 
@@ -254,10 +263,7 @@ Describe 'New-AnsiblePlaybook -PassThru' {
             @($linux.Converted) | Should-BeCollection @('V-901')
         }
 
-        It 'lists <RuleId> as skipped because <Reason>' -ForEach @(
-            @{ Reason = 'SkippedByGenerator'; RuleId = 'V-900' }
-            @{ Reason = 'WrongOsFamily'; RuleId = 'V-902' }
-        ) {
+        It 'lists <RuleId> as skipped because <Reason>' -ForEach $linuxSkip {
             Get-SkippedRuleId -Summary $linux -Reason $Reason | Should-BeCollection @($RuleId)
         }
 
@@ -269,5 +275,17 @@ Describe 'New-AnsiblePlaybook -PassThru' {
         It 'reports no unanswered value for a rule that produced no task' {
             @($linux.Unanswered) | Should-BeCollection @()
         }
+    }
+}
+
+# The recorder's ValidateSet is the one list of skip reasons; each must be exercised above.
+Describe 'Add-AnsibleSkippedRule' {
+
+    It 'accepts exactly the skip reasons the summary tests exercise' -ForEach @{ Exercised = @(($windowsSkip + $linuxSkip).Reason | Sort-Object -Unique) } {
+        $reasons = InModuleScope -ModuleName PowerStigConverter {
+            (Get-Command Add-AnsibleSkippedRule).Parameters['Reason'].Attributes.ValidValues
+        }
+
+        @($reasons | Sort-Object) | Should-BeCollection $Exercised
     }
 }

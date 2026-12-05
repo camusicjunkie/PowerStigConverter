@@ -180,6 +180,22 @@ otherwise collide, the release — nothing else, so a STIG covering every releas
 contributes no release to it.
 _Avoid_: namespace, role prefix
 
+### Conversion summary
+
+**Skip reason**:
+Why a STIG rule produced no task, as `New-AnsiblePlaybook -PassThru` reports it. Every rule in
+the STIG either produced a task or has exactly one:
+- `Manual`, `Document`: the rule type is one where DISA says a human must act; the loader sets
+  these aside before dispatch.
+- `NoAdapter`: no task generator exists for the rule type.
+- `WrongOsFamily`: a task generator exists, but targets another OS family (ADR-0010).
+- `Duplicate`: a duplicate rule, covered by the rule it points at.
+- `Unparsed`: an unparsed rule.
+- `AdapterSkipped`: the task generator was handed the rule and declined it, as
+  `Build-AnsibleNxFileLineTask` does a directory (ADR-0009).
+The list is `Add-AnsibleSkippedRule`'s `-Reason` set.
+_Avoid_: unsupported (it blurs `NoAdapter` and `WrongOsFamily`), failure, error
+
 ### Long-running rules
 
 **Long-running rule**:
