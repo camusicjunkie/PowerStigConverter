@@ -29,7 +29,10 @@ function ConvertTo-AnsibleTask {
         [Parameter(Mandatory)]
         $StigProfile,
 
-        [hashtable] $OrganizationalSetting = @{}
+        [hashtable] $OrganizationalSetting = @{},
+
+        # Collects a record (RuleId, Reason) for each rule set aside here. See #243.
+        [System.Collections.Generic.List[object]] $Skipped
     )
 
     begin {
@@ -39,11 +42,12 @@ function ConvertTo-AnsibleTask {
     process {
         foreach ($rule in $InputObject) {
             # A duplicate is covered by the rule it points at.
-            if (-not [string]::IsNullOrEmpty($rule.DuplicateOf)) { continue }
+            if (-not [string]::IsNullOrEmpty($rule.DuplicateOf)) { Add-AnsibleSkippedRule $Skipped $rule.Id 'Duplicate'; continue }
 
             # An unparsed rule carries no fields to build a task from. See CONTEXT.md.
             if ($rule.DscResource -eq 'None') {
                 Write-Warning ('{0}: PowerStig could not parse this {1} rule - skipping.' -f $rule.Id, $RuleType)
+                Add-AnsibleSkippedRule $Skipped $rule.Id 'Unparsed'
                 continue
             }
 
@@ -55,7 +59,7 @@ function ConvertTo-AnsibleTask {
             }
 
             $built = & $adapter -Rule $rule -StigProfile $StigProfile -Resolution $resolution
-            if ($null -eq $built) { continue }
+            if ($null -eq $built) { Add-AnsibleSkippedRule $Skipped $rule.Id 'SkippedByGenerator'; continue }
 
             # What this rule declares in defaults/ and leaves unanswered - carried on its output, so
             # only a rule that produced a task can declare or refuse. See docs/adr/0016.
@@ -117,13 +121,24 @@ function ConvertTo-AnsibleTask {
                 Group = $group
                 First = [bool] $built.First
                 # What the rule hands on beside its task, combined across a block.
-                Carried = @{ Handler = $handlers; RoleVariable = $roleVariables; Declaration = $declaration; Incomplete = $incomplete }
+                Carried = @{ RuleId = @($rule.Id); Handler = $handlers; RoleVariable = $roleVariables; Declaration = $declaration; Incomplete = $incomplete }
             })
         }
     }
     end {
         Merge-AnsibleRequirement -Converted $converted -StigProfile $StigProfile
     }
+}
+
+<#
+.SYNOPSIS
+    Records a rule dispatch set aside, and why, when the caller is collecting them.
+#>
+function Add-AnsibleSkippedRule {
+    param ([System.Collections.Generic.List[object]] $Skipped, [string[]] $RuleId, [string] $Reason)
+
+    if ($null -eq $Skipped) { return }
+    foreach ($id in $RuleId) { $Skipped.Add([pscustomobject] @{ RuleId = $id; Reason = $Reason }) }
 }
 
 <#

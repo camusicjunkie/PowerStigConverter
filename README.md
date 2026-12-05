@@ -106,6 +106,10 @@ created if it does not exist. A STIG whose name ends in `-All` drops it, so `Win
 New-AnsiblePlaybook -StigName WindowsServer-2022-MS -OutputPath .\roles -RoleName stig_2022_ms
 ```
 
+`-PassThru` returns a summary of the conversion in place of the role's paths: the STIG name and
+version, the role name and variable prefix, the rules converted, the rules skipped grouped by
+reason, the organization values left unanswered, and the role itself under `Role`.
+
 ## What it generates
 
 ```

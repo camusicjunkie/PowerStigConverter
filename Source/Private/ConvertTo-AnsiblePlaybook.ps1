@@ -10,13 +10,17 @@ function ConvertTo-AnsiblePlaybook {
         [Parameter(Mandatory)]
         $StigProfile,
 
-        [hashtable] $OrganizationalSetting = @{}
+        [hashtable] $OrganizationalSetting = @{},
+
+        # Collects a record (RuleId, Reason) for each rule dispatch sets aside. See #243.
+        [System.Collections.Generic.List[object]] $Skipped
     )
 
     begin {
         $natParams = @{
             StigProfile = $StigProfile
             OrganizationalSetting = $OrganizationalSetting
+            Skipped = $Skipped
             ErrorAction = 'Stop'
         }
 
@@ -32,6 +36,7 @@ function ConvertTo-AnsiblePlaybook {
         # rather than calling a function named after it and reading the failure.
         if (-not (Get-Command "Build-Ansible$($ruleName)Task" -ErrorAction Ignore)) {
             Write-Warning "Build-Ansible$($ruleName)Task is not currently supported."
+            Add-AnsibleSkippedRule $Skipped $stigRule.Id 'UnsupportedRuleType'
             return
         }
 
@@ -41,6 +46,7 @@ function ConvertTo-AnsiblePlaybook {
         if ($adapterOsFamily -and $adapterOsFamily -ne $osFamily) {
             $ids = ($stigRule.Id) -join ', '
             Write-Warning ('{0}: Build-Ansible{1}Task targets {2}, not {3} - skipping. See docs/adr/0010.' -f $ids, $ruleName, $adapterOsFamily, $osFamily)
+            Add-AnsibleSkippedRule $Skipped $stigRule.Id 'WrongOsFamily'
             return
         }
 

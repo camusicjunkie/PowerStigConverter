@@ -17,7 +17,12 @@ function New-AnsiblePlaybook {
         # Generate the role even though the org settings file leaves values for the organization
         # to decide still unanswered. Those values are emitted blank; see docs/adr/0001.
         [Parameter()]
-        [switch] $AllowIncompleteOrganizationValue
+        [switch] $AllowIncompleteOrganizationValue,
+
+        # Return a summary of the conversion in place of the role: what was converted, what was
+        # skipped and why, and what is left unanswered. See #243.
+        [Parameter()]
+        [switch] $PassThru
     )
 
     # The STIG's rules, already corrected and grouped by type, and its org settings, read once
@@ -29,7 +34,8 @@ function New-AnsiblePlaybook {
 
     # Convert first and feed the gate and every exporter from the same tasks, so only a rule that
     # produced a task can refuse or declare anything. Converting writes nothing. See docs/adr/0016.
-    $tasks = @($stig.Rules | ConvertTo-AnsiblePlaybook -StigProfile $stigProfile -OrganizationalSetting $stig.OrganizationalSetting)
+    $skipped = [System.Collections.Generic.List[object]]::new()
+    $tasks = @($stig.Rules | ConvertTo-AnsiblePlaybook -StigProfile $stigProfile -OrganizationalSetting $stig.OrganizationalSetting -Skipped $skipped)
 
     # A value DISA leaves to the adopting organization is an outstanding decision, not a data
     # error. Refuse to write a role that would silently set an empty value, and do it before
@@ -78,5 +84,21 @@ function New-AnsiblePlaybook {
         Write-Warning ('{0} tests its severity toggles without "| bool", so -e <toggle>=false fails on ansible-core 2.19+ instead of skipping. Add "| bool" to each "when:" on the CAT imports.' -f $taskMain)
     }
 
-    $role
+    if (-not $PassThru) { return $role }
+
+    # Only reports what the conversion already decided: the loader's set-aside rules, then dispatch's.
+    $allSkipped = @($stig.Skipped) + @($skipped)
+    [pscustomobject] @{
+        StigName = $StigName
+        StigVersion = $stigProfile.Revision
+        RoleName = $RoleName
+        VariablePrefix = $stigProfile.VariablePrefix
+        RuleCount = $stig.RuleCount
+        Converted = @($tasks | ForEach-Object { $_.RuleId })
+        Skipped = @($allSkipped | Group-Object -Property Reason | ForEach-Object {
+            [pscustomobject] @{ Reason = $_.Name; RuleId = @($_.Group.RuleId) }
+        })
+        Unanswered = $incomplete
+        Role = $role
+    }
 }
