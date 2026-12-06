@@ -13,4 +13,5 @@
 - Wrong PowerStig data for a rule is corrected in `Source/Files/RuleCorrection.psd1`, not by a
   heuristic in a generator (`docs/adr/0020`).
 - Only a rule that produced a task matters downstream; dispatch is the one place that skips a rule
-  (`docs/adr/0016`).
+  (`docs/adr/0016`), and it records each skip through `Add-AnsibleSkippedRule`, whose
+  `ValidateSet` is the one list of skip reasons (`CONTEXT.md`, **Skip reason**).
