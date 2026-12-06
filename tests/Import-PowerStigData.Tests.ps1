@@ -150,6 +150,20 @@ Describe 'Import-PowerStigData' {
             $stig.Rules[0].StigRule.id | Should-Be 'V-4'
         }
 
+        # Moving a type's last rule out leaves its element empty, which is no rule. See #243.
+        It 'counts no rule for a type a correction has emptied' {
+            $root = New-StigData -Name 'Office-Emptied-1.0' -Xml @'
+<DISASTIG stigid="H">
+  <ManualRule>
+    <Rule id="V-4" severity="medium" dscresource="None"><DuplicateOf /><RawString>Value NameX</RawString></Rule>
+  </ManualRule>
+</DISASTIG>
+'@ -Org '<OrganizationalSettings />'
+            $correction = @{ 'Office-Emptied-1.0' = $hardCoded['Office-Hard-1.0'] }
+
+            (Import-Stig -StigName 'Office-Emptied' -Path $root -Correction $correction).RuleCount | Should-Be 1
+        }
+
         It 'applies only the corrections of the file it loaded' {
             $stig = Import-Stig -StigName 'Office-Hard' -Path $manualRoot -Correction @{ 'Office-Hard-2.0' = $hardCoded['Office-Hard-1.0'] }
 
