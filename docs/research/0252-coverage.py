@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 NS = {"x": "http://checklists.nist.gov/xccdf/1.1"}
-DATA, POWERSTIG = sys.argv[1], sys.argv[2]
+DATA = POWERSTIG = None  # set by main(); 0254-value-agreement.py imports the readers below
 
 
 # --- the STIG itself ---------------------------------------------------------------------------
@@ -278,23 +278,6 @@ def first(pattern):
     return found[0] if found else None
 
 
-report("Windows Server 2025 V1R4 (MS and DC)",
-       first("U_MS_Windows_Server_2025_V1R4_STIG/**/*Manual-xccdf.xml"),
-       gpo_folder=first("U_STIG_GPO_Package_October_2026/DoD WinSvr 2025*"),
-       scap=first("U_MS_Windows_Server_2025_V1R2_STIG_SCAP*/*.xml"),
-       powerstig_files=sorted(glob.glob(os.path.join(POWERSTIG, "WindowsServer-2025-[DM][CS]-1.1.xml"))))
-report("Windows 11 V2R11",
-       first("U_MS_Windows_11_V2R11_STIG/**/*Manual-xccdf.xml"),
-       gpo_folder=first("U_STIG_GPO_Package_October_2026/DoD Windows 11*"),
-       scap=first("U_MS_Windows_11_V2R11_STIG_SCAP*/*.xml"),
-       powerstig_files=[os.path.join(POWERSTIG, "WindowsClient-11-2.7.xml")])
-report("RHEL 9 V2R10",
-       first("U_RHEL_9_V2R10_STIG/**/*Manual-xccdf.xml"),
-       scap=first("U_RHEL_9_V2R10_STIG_SCAP*/*.xml"),
-       ansible=first("U_RHEL_9_V2R10_STIG_Ansible/x/roles/rhel9STIG/tasks/main.yml"),
-       powerstig_files=[os.path.join(POWERSTIG, "RHEL-9-2.8.xml")], windows=False)
-
-
 # --- what SCAP checks beyond the GPO, by OVAL test type --------------------------------------------
 
 def scap_test_types(path):
@@ -352,13 +335,35 @@ def beyond_gpo(name, xccdf, gpo_folder, scap, powerstig_files):
         print("   ", rid, rules[rid]["title"][:100])
 
 
-beyond_gpo("Windows Server 2025 V1R4",
+def main():
+    global DATA, POWERSTIG
+    DATA, POWERSTIG = sys.argv[1], sys.argv[2]
+    report("Windows Server 2025 V1R4 (MS and DC)",
            first("U_MS_Windows_Server_2025_V1R4_STIG/**/*Manual-xccdf.xml"),
-           first("U_STIG_GPO_Package_October_2026/DoD WinSvr 2025*"),
-           first("U_MS_Windows_Server_2025_V1R2_STIG_SCAP*/*.xml"),
-           sorted(glob.glob(os.path.join(POWERSTIG, "WindowsServer-2025-[DM][CS]-1.1.xml"))))
-beyond_gpo("Windows 11 V2R11",
+           gpo_folder=first("U_STIG_GPO_Package_October_2026/DoD WinSvr 2025*"),
+           scap=first("U_MS_Windows_Server_2025_V1R2_STIG_SCAP*/*.xml"),
+           powerstig_files=sorted(glob.glob(os.path.join(POWERSTIG, "WindowsServer-2025-[DM][CS]-1.1.xml"))))
+    report("Windows 11 V2R11",
            first("U_MS_Windows_11_V2R11_STIG/**/*Manual-xccdf.xml"),
-           first("U_STIG_GPO_Package_October_2026/DoD Windows 11*"),
-           first("U_MS_Windows_11_V2R11_STIG_SCAP*/*.xml"),
-           [os.path.join(POWERSTIG, "WindowsClient-11-2.7.xml")])
+           gpo_folder=first("U_STIG_GPO_Package_October_2026/DoD Windows 11*"),
+           scap=first("U_MS_Windows_11_V2R11_STIG_SCAP*/*.xml"),
+           powerstig_files=[os.path.join(POWERSTIG, "WindowsClient-11-2.7.xml")])
+    report("RHEL 9 V2R10",
+           first("U_RHEL_9_V2R10_STIG/**/*Manual-xccdf.xml"),
+           scap=first("U_RHEL_9_V2R10_STIG_SCAP*/*.xml"),
+           ansible=first("U_RHEL_9_V2R10_STIG_Ansible/x/roles/rhel9STIG/tasks/main.yml"),
+           powerstig_files=[os.path.join(POWERSTIG, "RHEL-9-2.8.xml")], windows=False)
+    beyond_gpo("Windows Server 2025 V1R4",
+               first("U_MS_Windows_Server_2025_V1R4_STIG/**/*Manual-xccdf.xml"),
+               first("U_STIG_GPO_Package_October_2026/DoD WinSvr 2025*"),
+               first("U_MS_Windows_Server_2025_V1R2_STIG_SCAP*/*.xml"),
+               sorted(glob.glob(os.path.join(POWERSTIG, "WindowsServer-2025-[DM][CS]-1.1.xml"))))
+    beyond_gpo("Windows 11 V2R11",
+               first("U_MS_Windows_11_V2R11_STIG/**/*Manual-xccdf.xml"),
+               first("U_STIG_GPO_Package_October_2026/DoD Windows 11*"),
+               first("U_MS_Windows_11_V2R11_STIG_SCAP*/*.xml"),
+               [os.path.join(POWERSTIG, "WindowsClient-11-2.7.xml")])
+
+
+if __name__ == "__main__":
+    main()
