@@ -1,7 +1,8 @@
 """Measure how much of a current STIG DISA's machine-readable content and PowerStig cover (#252).
 
 Run under WSL (no 260-character path limit): python3 -I 0252-coverage.py <data dir> <PowerStig Processed dir>
-The data dir holds the unpacked October 2026 downloads named in 0252-disa-machine-readable-coverage.md.
+The data dir holds unpacked DISA downloads (0252-disa-machine-readable-coverage.md lists October 2026's).
+Every manual STIG found there is measured; nothing here names a STIG (see discover()).
 """
 import csv
 import glob
@@ -14,7 +15,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 NS = {"x": "http://checklists.nist.gov/xccdf/1.1"}
-DATA, POWERSTIG = sys.argv[1], sys.argv[2]
+DATA = POWERSTIG = None  # set by main(); 0254-value-agreement.py imports the readers below
 
 
 # --- the STIG itself ---------------------------------------------------------------------------
@@ -273,26 +274,86 @@ def report(name, xccdf, gpo_folder=None, scap=None, ansible=None, powerstig_file
         print("   ", rid, rules[rid]["title"][:110])
 
 
-def first(pattern):
-    found = sorted(glob.glob(os.path.join(DATA, pattern), recursive=True))
-    return found[0] if found else None
+# --- finding the sources: by what each file says or holds, never by its name ----------------------
+
+def _head(path, size=262144):
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        return handle.read(size if size else -1)
 
 
-report("Windows Server 2025 V1R4 (MS and DC)",
-       first("U_MS_Windows_Server_2025_V1R4_STIG/**/*Manual-xccdf.xml"),
-       gpo_folder=first("U_STIG_GPO_Package_October_2026/DoD WinSvr 2025*"),
-       scap=first("U_MS_Windows_Server_2025_V1R2_STIG_SCAP*/*.xml"),
-       powerstig_files=sorted(glob.glob(os.path.join(POWERSTIG, "WindowsServer-2025-[DM][CS]-1.1.xml"))))
-report("Windows 11 V2R11",
-       first("U_MS_Windows_11_V2R11_STIG/**/*Manual-xccdf.xml"),
-       gpo_folder=first("U_STIG_GPO_Package_October_2026/DoD Windows 11*"),
-       scap=first("U_MS_Windows_11_V2R11_STIG_SCAP*/*.xml"),
-       powerstig_files=[os.path.join(POWERSTIG, "WindowsClient-11-2.7.xml")])
-report("RHEL 9 V2R10",
-       first("U_RHEL_9_V2R10_STIG/**/*Manual-xccdf.xml"),
-       scap=first("U_RHEL_9_V2R10_STIG_SCAP*/*.xml"),
-       ansible=first("U_RHEL_9_V2R10_STIG_Ansible/x/roles/rhel9STIG/tasks/main.yml"),
-       powerstig_files=[os.path.join(POWERSTIG, "RHEL-9-2.8.xml")], windows=False)
+def _version(text):
+    # A SCAP data stream prefixes its elements (<xccdf-1.2:version>); a manual XCCDF does not.
+    bench = re.search(r"<(?:[\w.-]+:)?Benchmark\b", text)
+    text = text[bench.start():] if bench else text
+    version = re.search(r"<(?:[\w.-]+:)?version\b[^>]*>\s*(\d+)(?:\.(\d+))?", text)
+    if version and version.group(2):  # a data stream's "002.011"
+        return f"V{int(version.group(1))}R{int(version.group(2))}"
+    release = re.search(r"Release:\s*(\d+)", text)
+    return f"V{version.group(1)}R{release.group(1)}" if version and release else "?"
+
+
+def _best(candidates, score, cutoff=0.5):
+    """The candidate scoring highest, if it reaches the cutoff; the earlier one on a tie."""
+    scored = sorted(((score(c), c) for c in candidates), key=lambda pair: -pair[0])  # sort is stable
+    return scored[0][1] if scored and scored[0][0] >= cutoff else None
+
+
+def discover(data, powerstig=None):
+    """Every manual STIG under data, each paired with the GPO folder, SCAP benchmark, DISA Ansible role
+    and PowerStig files that belong to it."""
+    manuals, scaps = {}, {}
+    for path in sorted(glob.glob(os.path.join(data, "**", "*.xml"), recursive=True), key=len):
+        if os.sep + "GPOs" + os.sep in path:
+            continue
+        head = _head(path)
+        stream = re.search(r"xccdf_mil\.disa\.stig_benchmark_([\w.-]+)", head)
+        if "data-stream-collection" in head[:2000] and stream:
+            scaps.setdefault(stream.group(1), (path, _version(_head(path, size=None))))
+        elif re.search(r"<Benchmark\b", head[:2000]):
+            bench = re.search(r'<Benchmark\b[^>]*\bid="([^"]+)"', head)
+            if bench:  # DISA's Ansible role carries a copy of the XCCDF; the shortest path wins
+                manuals.setdefault(bench.group(1), (path, _version(head),
+                                                    re.search(r"<title>([^<]+)", head).group(1)))
+    # Shortest path first, so a top-level GPO folder beats its local-policy copy on a tie.
+    gpo_folders = sorted({os.path.dirname(g) for g in glob.glob(os.path.join(data, "**", "GPOs"), recursive=True)},
+                         key=len)
+    gpo_sets = {f: gpo_settings(f) for f in gpo_folders}
+    ansible_sets = {p: ansible_ids(p) for p in glob.glob(os.path.join(data, "**", "tasks", "main.yml"),
+                                                         recursive=True)}
+    powerstig_sets = {p: powerstig_ids([p])[0] for p in (newest_powerstig(powerstig) if powerstig else [])}
+
+    stigs = []
+    for bench, (xccdf, version, title) in sorted(manuals.items()):
+        rules = manual_rules(xccdf)
+        asks = {rid: wanted(r) for rid, r in rules.items()}
+        structured = set().union(*asks.values()) if asks else set()
+
+        def gpo_score(folder):
+            # Sibling products (Server 2022, 2025) share most settings; the STIG's own version breaks the tie.
+            share = len(structured & gpo_sets[folder]) / max(len(structured), 1)
+            named = re.search(rf"\b{version}\b", os.path.basename(folder), re.I)
+            return share + (1 if named else 0) if share else 0
+        gpo = _best(gpo_folders, gpo_score) if structured else None
+        ansible = _best(list(ansible_sets), lambda p: len(ansible_sets[p] & set(rules)) / len(rules))
+        overlap = lambda p: len(powerstig_sets[p] & set(rules)) / max(len(powerstig_sets[p]), 1)
+        stigs.append({
+            "name": f"{title} {version}", "xccdf": xccdf, "gpo": gpo, "windows": gpo is not None,
+            "scap": scaps.get(bench, (None, None))[0], "scap_version": scaps.get(bench, (None, None))[1],
+            "ansible": ansible, "powerstig": [p for p in powerstig_sets if overlap(p) >= 0.5],
+        })
+    return stigs
+
+
+def newest_powerstig(folder):
+    """The newest revision of each PowerStig STIG: WindowsClient-11-2.7.xml over WindowsClient-11-2.6.xml."""
+    newest = {}
+    for path in glob.glob(os.path.join(folder, "*.xml")):
+        match = re.match(r"(.+)-(\d+(?:\.\d+)+)\.xml$", os.path.basename(path))
+        if match and not path.endswith(".org.default.xml"):
+            revision = tuple(int(n) for n in match.group(2).split("."))
+            if match.group(1) not in newest or revision > newest[match.group(1)][0]:
+                newest[match.group(1)] = (revision, path)
+    return sorted(path for _, path in newest.values())
 
 
 # --- what SCAP checks beyond the GPO, by OVAL test type --------------------------------------------
@@ -352,13 +413,29 @@ def beyond_gpo(name, xccdf, gpo_folder, scap, powerstig_files):
         print("   ", rid, rules[rid]["title"][:100])
 
 
-beyond_gpo("Windows Server 2025 V1R4",
-           first("U_MS_Windows_Server_2025_V1R4_STIG/**/*Manual-xccdf.xml"),
-           first("U_STIG_GPO_Package_October_2026/DoD WinSvr 2025*"),
-           first("U_MS_Windows_Server_2025_V1R2_STIG_SCAP*/*.xml"),
-           sorted(glob.glob(os.path.join(POWERSTIG, "WindowsServer-2025-[DM][CS]-1.1.xml"))))
-beyond_gpo("Windows 11 V2R11",
-           first("U_MS_Windows_11_V2R11_STIG/**/*Manual-xccdf.xml"),
-           first("U_STIG_GPO_Package_October_2026/DoD Windows 11*"),
-           first("U_MS_Windows_11_V2R11_STIG_SCAP*/*.xml"),
-           [os.path.join(POWERSTIG, "WindowsClient-11-2.7.xml")])
+def describe(stig):
+    """Which source paired with the STIG, for the reader to check the pairing."""
+    print(f"\n# {stig['name']}")
+    for source in ("xccdf", "gpo", "scap", "ansible"):
+        if stig[source]:
+            extra = f" ({stig['scap_version']})" if source == "scap" else ""
+            print(f"  {source}: {os.path.relpath(stig[source], DATA)}{extra}")
+    if stig["powerstig"]:
+        print("  powerstig:", ", ".join(os.path.basename(p) for p in stig["powerstig"]))
+
+
+def main():
+    global DATA, POWERSTIG
+    DATA, POWERSTIG = sys.argv[1], sys.argv[2]
+    stigs = discover(DATA, POWERSTIG)
+    for stig in stigs:
+        describe(stig)
+        report(stig["name"], stig["xccdf"], gpo_folder=stig["gpo"], scap=stig["scap"], ansible=stig["ansible"],
+               powerstig_files=stig["powerstig"], windows=stig["windows"])
+    for stig in stigs:
+        if stig["gpo"] and stig["scap"]:
+            beyond_gpo(stig["name"], stig["xccdf"], stig["gpo"], stig["scap"], stig["powerstig"])
+
+
+if __name__ == "__main__":
+    main()
