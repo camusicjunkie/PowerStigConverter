@@ -1,7 +1,7 @@
 """Compare the values DISA's GPO package sets with the values the STIG asks for (#254).
 
 Run under WSL (no 260-character path limit): python3 -I 0254-value-agreement.py <data dir>
-The data dir is 0252-coverage.py's: the unpacked October 2026 downloads.
+The data dir is 0252-coverage.py's; every manual STIG there that a GPO folder pairs with is compared.
 """
 import glob
 import importlib.util
@@ -315,7 +315,7 @@ def oval_holds(operator, states, value):
 def compare(name, xccdf, gpo_folder, scap):
     rules = cov.manual_rules(xccdf)
     packages = gpos(gpo_folder)
-    oval = oval_registry(scap)
+    oval = oval_registry(scap) if scap else {}
     per_rule, differences, oval_notes = defaultdict(set), [], []
 
     def verdict(kind, rid, key, fine, said, values):
@@ -413,9 +413,7 @@ def compare(name, xccdf, gpo_folder, scap):
 
 if __name__ == "__main__":
     cov.DATA = sys.argv[1]
-    compare("Windows Server 2025 V1R4", cov.first("U_MS_Windows_Server_2025_V1R4_STIG/**/*Manual-xccdf.xml"),
-            cov.first("U_STIG_GPO_Package_October_2026/DoD WinSvr 2025*"),
-            cov.first("U_MS_Windows_Server_2025_V1R2_STIG_SCAP*/*.xml"))
-    compare("Windows 11 V2R11", cov.first("U_MS_Windows_11_V2R11_STIG/**/*Manual-xccdf.xml"),
-            cov.first("U_STIG_GPO_Package_October_2026/DoD Windows 11*"),
-            cov.first("U_MS_Windows_11_V2R11_STIG_SCAP*/*.xml"))
+    for stig in cov.discover(cov.DATA):
+        if stig["gpo"]:
+            cov.describe(stig)
+            compare(stig["name"], stig["xccdf"], stig["gpo"], stig["scap"])
