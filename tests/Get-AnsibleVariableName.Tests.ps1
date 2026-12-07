@@ -235,7 +235,7 @@ Describe 'Get-AnsibleRuleVariable' {
         }
 
         It 'declares it blank for the site to fill in' {
-            $logPath.Declaration | Should-Be "${prefix}_300_a_logpath: "
+            $logPath.Declaration | Should-Be "${prefix}_300_a_logpath:"
         }
 
         # A blank one would configure logging with an empty path and report success. See docs/adr/0018.

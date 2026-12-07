@@ -13,7 +13,7 @@ BeforeAll {
     }
 
     function New-TaskItem {
-        param ($Id = 'V-100', $HandlerName = 'apply_ssl_settings', $Bindings = 'Ssl')
+        param ($Id = 'V-100', $HandlerName = 'Apply SSL settings', $Bindings = 'Ssl')
 
         @{
             Rule = [pscustomobject] @{ Id = $Id; Severity = 'medium' }
@@ -33,7 +33,7 @@ Describe 'Export-AnsibleHandler' {
         It 'writes the handler under the file handlers/main.yml imports' {
             $content = (Export-Handler -Tasks @(New-TaskItem)).generated -join "`n"
 
-            $content | Should-BeLikeString '*- name: apply_ssl_settings*'
+            $content | Should-BeLikeString '*- name: Apply SSL settings*'
             $content | Should-BeLikeString '*resource_name: SslSettings*'
         }
 
@@ -47,7 +47,7 @@ Describe 'Export-AnsibleHandler' {
         }
 
         It 'writes one entry per distinct handler' {
-            $content = (Export-Handler -Tasks @((New-TaskItem -HandlerName 'apply_ssl_settings'), (New-TaskItem -HandlerName 'restart_iis'))).generated
+            $content = (Export-Handler -Tasks @((New-TaskItem -HandlerName 'Apply SSL settings'), (New-TaskItem -HandlerName 'restart_iis'))).generated
 
             @($content).Count | Should-Be 2
         }
@@ -56,7 +56,7 @@ Describe 'Export-AnsibleHandler' {
         # loses never runs - silently, in the generated role, at apply time.
         It 'refuses two different handlers sharing a name' {
             { Export-Handler -Tasks @((New-TaskItem -Bindings 'Ssl'), (New-TaskItem -Bindings 'SslRequireCert')) } |
-                Should-Throw -ExceptionMessage '*apply_ssl_settings*'
+                Should-Throw -ExceptionMessage '*Apply SSL settings*'
         }
     }
 

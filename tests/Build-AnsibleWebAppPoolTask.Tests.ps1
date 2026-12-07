@@ -165,7 +165,7 @@ Describe 'Build-AnsibleWebAppPoolTask' {
             $declaration = (Export-WebAppPoolOrgValues -Rules @((Get-WebAppPoolFixture).Values) `
                 -OrganizationalSetting (Get-WebAppPoolOrgSetting)).main_default_org
 
-            $declaration | Should-ContainCollection @('stig_iissite_10_0_218762_idletimeout: ')
+            $declaration | Should-ContainCollection @('stig_iissite_10_0_218762_idletimeout:')
             $declaration | Should-ContainCollection @('stig_iissite_10_0_218775_logeventonrecycle: Time,Requests,Schedule,Memory,IsapiUnhealthy,OnDemand,ConfigChange,PrivateMemory')
         }
 

@@ -106,7 +106,7 @@ Describe 'Build-AnsibleIisLoggingTask' {
             $item = Invoke-Generator -Generator 'Build-AnsibleIisLoggingTask' -Rule (New-LoggingRule) -StigName 'IISServer-10.0'
 
             $item.Task.'ansible.windows.win_dsc'.LogPath | Should-Be $item.RoleVariable.Reference
-            $item.RoleVariable.Declaration | Should-Be 'stig_iisserver_10_0_300_logpath: '
+            $item.RoleVariable.Declaration | Should-Be 'stig_iisserver_10_0_300_logpath:'
         }
 
         # Left blank, the role would configure logging with an empty path and report success.

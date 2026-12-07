@@ -165,7 +165,8 @@ function New-AnsibleVariableLine {
         Format-AnsibleYamlScalar -Value $NodeValue
     }
 
-    '{0}: {1}' -f (Get-AnsibleVariableName -TaskId $TaskId -TaskName $TaskName -StigProfile $StigProfile), $quoted
+    # A blank value is left bare, without the trailing space yamllint rejects.
+    ('{0}: {1}' -f (Get-AnsibleVariableName -TaskId $TaskId -TaskName $TaskName -StigProfile $StigProfile), $quoted).TrimEnd()
 }
 
 <#

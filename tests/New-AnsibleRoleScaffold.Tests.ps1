@@ -46,6 +46,23 @@ Describe 'New-AnsibleRoleScaffold' {
             Join-Path $scaffold.Path $RelativePath | Should -Exist
         }
 
+        # Plaster appends a newline to each template; a blank last line fails yaml[empty-lines].
+        It 'ends <RelativePath> with one newline' -ForEach @(
+            @{ RelativePath = 'tasks/main.yml' }
+            @{ RelativePath = 'defaults/main/main.yml' }
+            @{ RelativePath = 'vars/main.yml' }
+            @{ RelativePath = 'handlers/main.yml' }
+            @{ RelativePath = 'meta/main.yml' }
+        ) {
+            Get-Content -Path (Join-Path $scaffold.Path $RelativePath) -Raw | Should-MatchString '\S\r?\n\z'
+        }
+
+        # ansible-lint's schema[meta] requires an author and a license.
+        It 'names an author and a license in the galaxy metadata' {
+            Join-Path $scaffold.Path 'meta/main.yml' | Should -FileContentMatch '^  author: \S'
+            Join-Path $scaffold.Path 'meta/main.yml' | Should -FileContentMatch '^  license: \S'
+        }
+
         It 'declares the collections every Windows task generator targets' {
             $meta = Get-Content -Path (Join-Path $scaffold.Path 'meta/main.yml') -Raw
 

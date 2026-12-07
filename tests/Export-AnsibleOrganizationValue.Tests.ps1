@@ -67,7 +67,7 @@ Describe 'Export-AnsibleOrganizationValue' {
             $content = (Export-OrgValues -Groups @(New-RuleGroup 'AccountPolicyRule' @($rule)) `
                 -OrganizationalSetting $orgSetting).main_default_org
 
-            $content | Should-ContainCollection @('stig_server_2022_100_account_lockout_duration: ')
+            $content | Should-ContainCollection @('stig_server_2022_100_account_lockout_duration:')
         }
     }
 
@@ -154,7 +154,7 @@ Describe 'Export-AnsibleOrganizationValue' {
             $content = (Export-OrgValues -Groups @(New-RuleGroup 'IisLoggingRule' @($rule)) `
                 -StigName 'IISServer-10.0').main_default_org
 
-            $content | Should-ContainCollection @('stig_iisserver_10_0_300_logpath: ')
+            $content | Should-ContainCollection @('stig_iisserver_10_0_300_logpath:')
         }
     }
 
