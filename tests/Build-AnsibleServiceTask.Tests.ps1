@@ -162,7 +162,17 @@ Describe 'Build-AnsibleServiceTask' {
 
             (Get-BlockMember -Task $task -Module 'ansible.windows.win_service').'ansible.windows.win_service'.start_mode |
                 Should-Be "{{ {'Automatic': 'auto', 'Disabled': 'disabled', 'Manual': 'manual'}.get(stig_server_2022_160_startuptype, stig_server_2022_160_startuptype) }}"
-            $task.name | Should-BeLikeString '*{{ stig_server_2022_160_startuptype }}*'
+        }
+
+        # ansible-lint's name[template] allows one template in a name, and only at its end.
+        It 'names its tasks with the values in one template at the end' {
+            $task = Get-ServiceTask -Rule (New-ServiceRule -OrganizationValueRequired $true) `
+                -OrganizationalSetting (New-ContractOrgSetting $answered)
+
+            $task.name | Should-Be "V-160 | MEDIUM | Set service startup type and started | {{ [stig_server_2022_160_servicename, stig_server_2022_160_startuptype] | join(' ') }}"
+            foreach ($member in $task.block) {
+                $member.name | Should-NotMatchString '\{\{.*\}\}.*\w.*$' -Because $member.name
+            }
         }
 
         It 'guards an unanswered field with an assert naming that field' {

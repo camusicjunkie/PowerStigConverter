@@ -34,10 +34,24 @@ function Build-AnsibleServiceTask {
     else { throw "$($Rule.Id): unrecognized StartupType '$($service.StartupType)'" }
 
     $installed = "$registerName.services | length == 1"
-    $detail = 'Set {0} service to {1} and {2}' -f $service.ServiceName, $service.StartupType, $state
+
+    # ansible-lint takes one template in a name, at its end (name[template]), so a name built from
+    # organization values states the action first and joins the values after it.
+    $templated = "$($service.ServiceName)$($service.StartupType)" -match '\{\{'
+    if ($templated) {
+        $values = Join-AnsibleNameTemplate -Value $service.ServiceName, $service.StartupType
+        $detail = 'Set service startup type and {0} | {1}' -f $state, $values
+        $setName = $detail
+        $assertName = 'Assert service is installed | {0}' -f $service.ServiceName
+    }
+    else {
+        $detail = 'Set {0} service to {1} and {2}' -f $service.ServiceName, $service.StartupType, $state
+        $setName = 'Set {0} to {1} and {2}' -f $service.ServiceName, $service.StartupType, $state
+        $assertName = 'Assert {0} is installed' -f $service.ServiceName
+    }
 
     $set = [ordered] @{
-        'name' = 'Set {0} to {1} and {2}' -f $service.ServiceName, $service.StartupType, $state
+        'name' = $setName
         'ansible.windows.win_service' = [ordered] @{
             'name' = $service.ServiceName
             'start_mode' = $startModeValue
@@ -57,7 +71,7 @@ function Build-AnsibleServiceTask {
         }
         if ($state -eq 'started') {
             [ordered] @{
-                'name' = 'Assert {0} is installed' -f $service.ServiceName
+                'name' = $assertName
                 'ansible.builtin.assert' = [ordered] @{
                     'that' = $installed
                     'fail_msg' = "$($service.ServiceName) is not installed, so it cannot be set to run"
@@ -78,4 +92,18 @@ function Build-AnsibleServiceTask {
             }
         )
     }
+}
+
+<#
+.SYNOPSIS
+    Values as one jinja expression, for the end of a task name: a reference by its variable, a
+    literal quoted.
+#>
+function Join-AnsibleNameTemplate {
+    param ([string[]] $Value)
+
+    $parts = foreach ($item in $Value) {
+        if ($item -match '^\{\{\s*(.+?)\s*\}\}$') { $matches[1] } else { "'{0}'" -f ($item -replace "'", "\'") }
+    }
+    "{{{{ [{0}] | join(' ') }}}}" -f ($parts -join ', ')
 }

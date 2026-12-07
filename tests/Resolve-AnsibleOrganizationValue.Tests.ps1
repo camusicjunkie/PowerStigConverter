@@ -581,7 +581,7 @@ Describe 'Resolve-AnsibleOrganizationValue: the values the org settings file doe
             $orgSetting = New-TestOrgSetting '<OrganizationalSetting id="V-100" PolicyValue="" />'
 
             (Resolve-OrgValue -Rule $rule -RuleType AccountPolicy -OrganizationalSetting $orgSetting).Variable.Declaration |
-                Should-Be 'stig_server_2022_100_account_lockout_duration: '
+                Should-Be 'stig_server_2022_100_account_lockout_duration:'
         }
     }
 

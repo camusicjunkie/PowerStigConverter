@@ -5,6 +5,8 @@
 galaxy_info:
   role_name: <%= $PLASTER_PARAM_RoleName %>
   description: STIG hardening role for <%= $PLASTER_PARAM_OsDescription %>
+  author: PowerStigConverter
+  license: MIT
   min_ansible_version: "2.15"
   platforms:
     - name: EL

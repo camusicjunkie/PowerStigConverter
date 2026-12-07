@@ -31,7 +31,7 @@ function Export-AnsibleTaskBySeverity {
         }
     }
     end {
-        $asserts = @(foreach ($assert in $roleVariables.Values) { ConvertTo-Yaml $assert -KeepArray })
+        $asserts = @(foreach ($assert in $roleVariables.Values) { ConvertTo-AnsibleYaml -Task $assert })
 
         $files = [ordered] @{}
         foreach ($category in (Group-AnsibleBySeverity -InputObject $items.ToArray()).GetEnumerator()) {
@@ -59,7 +59,7 @@ function Export-AnsibleTaskBySeverity {
 function Format-AnsibleSeverityFile {
     param ($Task, [string[]] $Assert, [string] $Severity, $StigProfile)
 
-    $tasks = @($Task | ForEach-Object { ConvertTo-Yaml $_ -KeepArray })
+    $tasks = @($Task | ForEach-Object { ConvertTo-AnsibleYaml -Task $_ })
 
     if ($tasks.Count -eq 0) {
         # A valid, empty task list rather than an empty file, for the same reason

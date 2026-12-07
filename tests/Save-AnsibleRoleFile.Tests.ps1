@@ -33,6 +33,13 @@ Describe 'Save-AnsibleRoleFile' {
             Get-Content -Path (Join-Path $TestDrive 'cat3.yml') | Should-Be 'low severity content'
         }
 
+        # A blank last line fails ansible-lint's yaml[empty-lines].
+        It 'ends the file with one newline though each entry ends with its own' {
+            Save-File -OutputPath $TestDrive -Content ([ordered] @{ cat1 = @("- name: a`n", "- name: b`n") })
+
+            Get-Content -Path (Join-Path $TestDrive 'cat1.yml') -Raw | Should-MatchString '- name: b\r?\n\z'
+        }
+
         It 'writes a multi-line entry as one line per element' {
             Save-File -OutputPath $TestDrive -Content ([ordered] @{
                 main_default_org = @('first: true', 'second: true', 'third: true')

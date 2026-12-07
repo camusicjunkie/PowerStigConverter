@@ -217,7 +217,7 @@ Describe 'ConvertTo-AnsibleTask handler channel' {
 
         $script:probeBuilt = @{
             Task = @{ Detail = 'contribute the ssl flags'; Body = @{ 'ansible.builtin.set_fact' = @{ flags = 'Ssl' } } }
-            Handler = @{ Name = 'apply_ssl_settings'; Body = @{ 'ansible.windows.win_dsc' = @{ resource_name = 'SslSettings' } } }
+            Handler = @{ Name = 'Apply SSL settings'; Body = @{ 'ansible.windows.win_dsc' = @{ resource_name = 'SslSettings' } } }
         }
     }
 
@@ -231,7 +231,7 @@ Describe 'ConvertTo-AnsibleTask handler channel' {
     # notify addresses a handler by name, so the name is the generator's to state - not one built
     # from the rule id and severity the way a task's is.
     It 'names the handler exactly what the generator asked for' {
-        (Convert-ProbeTask -Built $probeBuilt).Handler[0].name | Should-Be 'apply_ssl_settings'
+        (Convert-ProbeTask -Built $probeBuilt).Handler[0].name | Should-Be 'Apply SSL settings'
     }
 
     # The toggle guards the rule's own task, which is the thing that notifies; a handler that

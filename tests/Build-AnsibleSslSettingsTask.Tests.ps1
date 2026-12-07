@@ -56,7 +56,7 @@ Describe 'Build-AnsibleSslSettingsTask' {
         }
 
         It 'notifies the shared handler' {
-            (Get-SslSettingsItem -Rule (New-SslSettingsRule)).Task.notify | Should-Be 'apply_ssl_settings'
+            (Get-SslSettingsItem -Rule (New-SslSettingsRule)).Task.notify | Should-Be 'Apply SSL settings'
         }
 
         It 'names the task for the rule id, its severity and the flags' {
@@ -74,7 +74,7 @@ Describe 'Build-AnsibleSslSettingsTask' {
         }
 
         It 'is the handler every rule of the type notifies' {
-            $handler.name | Should-Be 'apply_ssl_settings'
+            $handler.name | Should-Be 'Apply SSL settings'
         }
 
         It 'uses the SslSettings DSC resource' {

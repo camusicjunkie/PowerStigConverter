@@ -25,7 +25,8 @@ function Save-AnsibleRoleFile {
         # same thing on both engines: Windows PowerShell 5.1 writes a BOM, PowerShell 7 does not,
         # and -Encoding utf8NoBOM is 6.0+ so it cannot spell the difference away. A BOM in a role
         # file is a needless diff between two machines converting the same STIG.
-        $text = ($file.Lines -join [System.Environment]::NewLine) + [System.Environment]::NewLine
+        # Each yaml chunk ends in a newline, so the last would leave a blank line yamllint rejects.
+        $text = ($file.Lines -join [System.Environment]::NewLine).TrimEnd() + [System.Environment]::NewLine
         $utf8NoBom = New-Object System.Text.UTF8Encoding $false
         [System.IO.File]::WriteAllText((Join-Path $OutputPath "$($file.Name).yml"), $text, $utf8NoBom)
     }

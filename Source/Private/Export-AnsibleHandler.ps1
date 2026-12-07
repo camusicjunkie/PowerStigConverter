@@ -22,7 +22,7 @@ function Export-AnsibleHandler {
         foreach ($handler in @($Task.Handler)) {
             if ($null -eq $handler) { continue }
 
-            $yaml = ConvertTo-Yaml $handler -KeepArray
+            $yaml = ConvertTo-AnsibleYaml -Task $handler
 
             if (-not $handlers.Contains($handler.name)) {
                 $handlers[$handler.name] = $yaml

@@ -36,13 +36,13 @@ function Build-AnsibleSslSettingsTask {
                     # is a task that always reports changed; the win_dsc write it notifies stays
                     # honestly idempotent.
                     'changed_when' = $true
-                    'notify' = 'apply_ssl_settings'
+                    'notify' = 'Apply SSL settings'
                 }
             }
         )
         Handler = @{
             # Named outright, and the same for every rule: notify reaches a handler by name.
-            Name = 'apply_ssl_settings'
+            Name = 'Apply SSL settings'
             Body = [ordered] @{
                 'ansible.windows.win_dsc' = [ordered] @{
                     'resource_name' = 'SslSettings'

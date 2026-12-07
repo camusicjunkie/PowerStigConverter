@@ -36,6 +36,13 @@ function New-AnsibleRoleScaffold {
         }
 
         $null = Invoke-Plaster @plasterParams
+
+        # Plaster appends a newline to each template, leaving a blank last line yamllint rejects.
+        foreach ($file in Get-ChildItem -Path $rolePath -Filter '*.yml' -Recurse -File) {
+            $content = Get-Content -Path $file.FullName -Raw
+            $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
+            Set-Content -Path $file.FullName -Value ($content.TrimEnd() + $newline) -NoNewline
+        }
     }
     else {
         Add-AnsibleEnvFact -Path (Join-Path $rolePath 'tasks/main.yml') -StigProfile $StigProfile

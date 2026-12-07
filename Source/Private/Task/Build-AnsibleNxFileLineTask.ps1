@@ -29,6 +29,8 @@ function Build-AnsibleNxFileLineTask {
             'ansible.builtin.copy' = [ordered] @{
                 'dest' = $Rule.FilePath
                 'content' = $line
+                # The distribution's own mode for a banner file; copy would otherwise create it 0600.
+                'mode' = '0644'
             }
             'become' = $true
         }

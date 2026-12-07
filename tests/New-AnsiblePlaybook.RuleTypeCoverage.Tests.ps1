@@ -445,14 +445,14 @@ Describe 'New-AnsiblePlaybook for the rule types no other fixture carried' {
         }
 
         It 'writes the one handler both rules notify' {
-            $site.Tasks | Should-BeLikeString '*notify: apply_ssl_settings*'
-            $site.Handlers | Should-BeLikeString '*name: apply_ssl_settings*'
+            $site.Tasks | Should-BeLikeString '*notify: Apply SSL settings*'
+            $site.Handlers | Should-BeLikeString '*name: Apply SSL settings*'
             $site.Handlers | Should-BeLikeString '*resource_name: SslSettings*'
         }
 
         # Two rules, one handler: the exporter dedupes by name, or the play fails on a duplicate.
         It 'writes it once, though both rules produced it' {
-            ([regex]::Matches($site.Handlers, 'name: apply_ssl_settings')).Count | Should-Be 1
+            ([regex]::Matches($site.Handlers, 'name: Apply SSL settings')).Count | Should-Be 1
         }
 
         It 'imports the generated handlers from the scaffolded handlers/main.yml' {
