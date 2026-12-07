@@ -9,8 +9,9 @@ the downloads listed under Sources.
 ## Answer
 
 **DISA's own content covers 79–91% of each STIG's rules, against PowerStig's 22–84% at its stale
-revisions, and it ships the same quarter as the STIG.** Almost all of the rest is procedural ("users
-must have separate admin accounts", "patches must be installed"), which nobody automates.
+revisions, and it ships the same quarter as the STIG.** The rest is not mostly procedural: of the 90
+Windows rules no DISA source covers, PowerShell can check 63 outright and 20 more against a list the
+organization supplies. Only 7 need a person (finding 4).
 
 | STIG (October 2026) | Rules | GPO package | SCAP (OVAL) | DISA Ansible | DISA, any source | PowerStig 4.30.0 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -77,16 +78,27 @@ converter has a generator per PowerStig rule type.
 
 ### 4. What no DISA source covers
 
-Server 2025: 61 rules. Windows 11: 29. RHEL 9: 41. Nearly all are procedural, for example
-V-277982 (install security updates within 30 days), V-277985 (separate administrative accounts),
-V-253262 (deny-all application execution policy) and V-257778 (vendor patches up to date).
+Server 2025: 61 rules. Windows 11: 29. RHEL 9: 41. PowerStig makes most of them Manual or Document
+rules, but their check text mostly reads host state that a script can read too. Sorted by hand from
+the check text (RHEL 9's 41 not yet sorted):
 
-PowerStig structures a few of them, all permissions or device rules:
+| | Server 2025 | Windows 11 |
+| --- | --- | --- |
+| **Checkable:** host state decides pass or fail, at most with an organization value of the usual kind (an NTP server, an exclusion list) | 39 | 24 |
+| **Checkable against an organization list:** a script gathers the evidence; who or what is authorized decides | 15 | 5 |
+| **Documentary:** no host state answers it | 7 | 0 |
 
-- Server 2025 (8): V-277998, V-277999 and V-278000 (system drive, program files and Windows directory permissions), V-278001 (HKLM hive permissions), V-278002 (printer permissions), V-278139 (SYSVOL), V-278140 and V-278148 (GPO permissions and auditing).
-- Windows 11 (4): V-253274 (system file permissions), V-253291 (Bluetooth), V-253351 (camera), V-253431 (HKLM hive permissions).
+- **Checkable**, Server 2025: V-277982 (newest update older than 30 days), V-277986, V-277992, V-277995, V-277998 to V-278005, V-278008, V-278012, V-278017, V-278027 to V-278032, V-278139 to V-278144, V-278146 to V-278153, V-278159, V-278160, V-278162, V-278176.
+- **Checkable**, Windows 11: V-253256, V-253257, V-253262, V-253264, V-253266, V-253267, V-253272 to V-253274, V-253276, V-253280, V-253281, V-253290, V-253291, V-253293, V-253296, V-253351, V-253431, V-253476, V-257592, V-268317, V-268318, V-288475, V-288812.
+- **Against an organization list**, Server 2025: V-277983 (hardware), V-277987, V-277988, V-277990, V-277996, V-278007, V-278009, V-278011, V-278013, V-278014, V-278042, V-278132, V-278161, V-278177, V-289259. Windows 11: V-253269, V-253270, V-253271, V-253282, V-253294 (group members, inbound rule scopes).
+- **Documentary**, Server 2025: V-277985 (separate admin accounts), V-277989, V-277991, V-278006, V-278010, V-278041, V-278145.
 
-A new project would own the answer for these, by hand.
+Many of the checkable rules can be enforced as well (permissions, accounts, audit SACLs); the rest
+(firmware mode, Secure Boot, the servicing level) can only be audited. An audit task that reports a
+finding still beats a Manual rule a person has to open, and it fits both targets: an Ansible task
+that only asserts, and a DSCv3 resource that implements `test` without `set`. PowerStig's 12
+structured rules here (the permission and device rules, marked as checkable above) are a small part
+of what a new project would write by hand.
 
 ### 5. RHEL: DISA's Ansible content is a near-finished role
 
@@ -103,6 +115,9 @@ toggles), current with the STIG, for nearly three times the converter's Linux co
 - **RHEL:** DISA's Ansible content already is the Ansible output. The open question is whether a new
   project wraps it or regenerates it from SCAP, and what it emits for DSCv3, which targets Linux
   too.
+- **Beyond DISA's content:** most rules it leaves out are still checkable by script. A new project
+  needs an audit-only rule kind beside the enforcing ones, and organization lists (authorized
+  administrators, required features) beside organization values.
 - **Organization values:** the GPO package bakes in DoD's answers (banner text, account names, the
   groups for a user right), where PowerStig marks values left to the organization. How a new
   project keeps ADR 0001–0004's guarantee that no organization value is silently assumed is an
