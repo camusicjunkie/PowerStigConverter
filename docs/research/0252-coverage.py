@@ -1,7 +1,7 @@
 """Measure how much of a current STIG DISA's machine-readable content and PowerStig cover (#252).
 
 Run under WSL (no 260-character path limit): python3 -I 0252-coverage.py <data dir> <PowerStig Processed dir>
-The data dir holds unpacked DISA downloads (0252-disa-machine-readable-coverage.md lists October 2026's).
+The data dir holds unpacked DISA downloads; 0256-fetch-disa.py fetches the newest quarter's.
 Every manual STIG found there is measured; nothing here names a STIG (see discover()).
 """
 import csv
@@ -39,6 +39,11 @@ SECEDIT_RIGHT = re.compile(r'"(Se[A-Za-z]+(?:Right|Privilege))"')
 AUDIT = re.compile(r'>>\s*"?(Audit [^>"\n]+?)"?\s+with\s+"(Success|Failure)"', re.I)
 SECEDIT_KEY = re.compile(r'If\s+"([A-Za-z]+)"\s+(?:is|equals|does)', re.I)
 NAMED = re.compile(r'>>\s*"([^"\n]+)"')
+# A key can hold spaces ("...\Windows Defender"), so the rest of its line is taken and wanted() tries both.
+FREE_KEY = re.compile(r"\b(HKLM|HKCU|HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER)\\([^\n\"']+)", re.I)
+FREE_VALUE = re.compile(r'value(?: name)?\s+"?([A-Za-z][\w.-]*)"?\s+(?:is|does|exists)|the\s+"?([A-Za-z][\w.-]*)"?\s+value name',
+                        re.I)
+NOT_NAMES = {"data", "name", "type", "is", "value", "", None}
 
 # Group Policy's display names for the settings GptTmpl.inf stores by key.
 USER_RIGHTS = {
@@ -113,6 +118,14 @@ def wanted(rule, windows=True):
     for hive, path, name in REG.findall(text):
         hive = "machine" if "LOCAL_MACHINE" in hive.upper() else "user"
         keys.add(("reg", hive, path.strip().strip("\\").lower(), name.strip().strip('"').lower()))
+    if not keys:  # application STIGs write it in prose: "HKLM\...\Chrome\" then "the X value name"
+        names = {a or b for a, b in FREE_VALUE.findall(rule["check"])} - NOT_NAMES
+        # Read each key both to its line's end and to the first space: only one that the GPO sets counts.
+        for hive, line in FREE_KEY.findall(rule["check"]):
+            hive = "machine" if hive.upper() in ("HKLM", "HKEY_LOCAL_MACHINE") else "user"
+            for path in {line.strip(), line.split()[0] if line.split() else line}:
+                for name in names:
+                    keys.add(("reg", hive, path.strip("\\").lower(), name.lower()))
     for right in SECEDIT_RIGHT.findall(text):
         keys.add(("right", right.lower()))
     for sub, flag in AUDIT.findall(text):
@@ -334,7 +347,8 @@ def discover(data, powerstig=None):
             named = re.search(rf"\b{version}\b", os.path.basename(folder), re.I)
             return share + (1 if named else 0) if share else 0
         gpo = _best(gpo_folders, gpo_score) if structured else None
-        ansible = _best(list(ansible_sets), lambda p: len(ansible_sets[p] & set(rules)) / len(rules))
+        # A role may cover under half its STIG, so score by how much of the role belongs to this STIG.
+        ansible = _best(list(ansible_sets), lambda p: len(ansible_sets[p] & set(rules)) / max(len(ansible_sets[p]), 1))
         overlap = lambda p: len(powerstig_sets[p] & set(rules)) / max(len(powerstig_sets[p]), 1)
         stigs.append({
             "name": f"{title} {version}", "xccdf": xccdf, "gpo": gpo, "windows": gpo is not None,

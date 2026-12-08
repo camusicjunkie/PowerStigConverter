@@ -114,7 +114,7 @@ def rule_scope(rule):
     if re.match(r"\s*this applies to domain controllers", text):
         return "dc"
     if re.match(r"\s*this applies to member servers", text) or \
-            re.match(r"\s*for domain controllers[^.]*, this is not applicable", text):
+            re.match(r"\s*for domain controllers[^.]*, this is (?:not applicable|na)\b", text):
         return "ms"
     return "all"
 
@@ -216,7 +216,8 @@ SIDS = {
 
 def identity(name):
     name = name.strip().strip('"').lstrip("*").lower().rstrip(".").strip().strip('"')
-    name = SIDS.get(name, re.sub(r"\s*\([^)]*\)", "", name))
+    name = re.sub(r"\s*\([^)]*\)", "", name)  # "S-1-5-32-544 (Administrators)"
+    name = SIDS.get(name, name)
     name = re.sub(r"^(nt authority|builtin|nt virtual machine|window manager)\\", "", name)
     return re.sub(r"\s+(group|account)$", "", name.replace('"', "")).strip()
 
@@ -232,7 +233,7 @@ def right_expected(check):
         return ("none", set()) if none else (None, set())
     # The list follows "this is a finding:", one name a line, with or without a leading dash.
     names = set()
-    for line in check.split("this is a finding:", 1)[-1].splitlines():
+    for line in re.split(r"this is a finding[.:]", check, maxsplit=1)[-1].splitlines():
         line = line.strip()
         if not line or line.endswith(":"):
             continue
