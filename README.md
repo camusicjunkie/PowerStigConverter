@@ -2,6 +2,11 @@
 
 Convert Microsoft's [PowerStig](https://github.com/microsoft/PowerStig/) STIG data into Ansible roles.
 
+> **Being replaced by [StigWright](https://github.com/camusicjunkie/StigWright)**, which builds on DISA's
+> own quarterly content instead of PowerStig's. This module gets only the fixes the live
+> [`camusicjunkie.stig`](https://github.com/camusicjunkie/ansible-collection-stig) collection needs.
+> The research behind the move lives in StigWright's `docs/research/`.
+
 ## Description
 
 PowerStig is a PowerShell module maintained by Microsoft that automates the application of a
